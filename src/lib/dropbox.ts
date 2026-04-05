@@ -1,48 +1,30 @@
 import { Dropbox } from 'dropbox'
 
 async function getAccessToken(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const https = require('https')
+  const refreshToken = process.env.DROPBOX_REFRESH_TOKEN!
+  const appKey = process.env.DROPBOX_APP_KEY!
+  const appSecret = process.env.DROPBOX_APP_SECRET!
 
-    const refreshToken = process.env.DROPBOX_REFRESH_TOKEN!
-    const appKey = process.env.DROPBOX_APP_KEY!
-    const appSecret = process.env.DROPBOX_APP_SECRET!
+  const body = `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}&client_id=${encodeURIComponent(appKey)}&client_secret=${encodeURIComponent(appSecret)}`
 
-    const postData = new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: refreshToken,
-      client_id: appKey,
-      client_secret: appSecret,
-    }).toString()
-
-    const options = {
-      hostname: 'api.dropboxapi.com',
-      path: '/oauth2/token',
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Content-Length': Buffer.byteLength(postData),
-      },
-    }
-
-    const req = https.request(options, (res: any) => {
-      let data = ''
-      res.on('data', (chunk: any) => (data += chunk))
-      res.on('end', () => {
-        if (res.statusCode !== 200) {
-          console.error('Token refresh error:', res.statusCode, data)
-          reject(new Error(`Failed to refresh Dropbox token: ${res.statusCode}`))
-          return
-        }
-        const json = JSON.parse(data)
-        resolve(json.access_token)
-      })
-    })
-
-    req.on('error', reject)
-    req.write(postData)
-    req.end()
+  const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body,
+    cache: 'no-store',
   })
+
+  const text = await res.text()
+
+  if (!res.ok) {
+    console.error('Token refresh error:', res.status, text)
+    throw new Error(`Failed to refresh Dropbox token: ${res.status}`)
+  }
+
+  const data = JSON.parse(text)
+  return data.access_token
 }
 
 function getClient(accessToken: string) {
