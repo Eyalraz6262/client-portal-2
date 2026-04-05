@@ -1,16 +1,24 @@
 import { Dropbox } from 'dropbox'
 
 async function getAccessToken(): Promise<string> {
-  const refreshToken = process.env.DROPBOX_REFRESH_TOKEN!
-  const appKey = process.env.DROPBOX_APP_KEY!
-  const appSecret = process.env.DROPBOX_APP_SECRET!
+  const refreshToken = (process.env.DROPBOX_REFRESH_TOKEN ?? '').trim()
+  const appKey = (process.env.DROPBOX_APP_KEY ?? '').trim()
+  const appSecret = (process.env.DROPBOX_APP_SECRET ?? '').trim()
 
-  const body = `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}&client_id=${encodeURIComponent(appKey)}&client_secret=${encodeURIComponent(appSecret)}`
+  const credentials = Buffer.from(`${appKey}:${appSecret}`).toString('base64')
+
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+  }).toString()
+
+  console.log('Token refresh attempt, token length:', refreshToken.length, 'starts:', refreshToken.substring(0, 8))
 
   const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
+      'Authorization': `Basic ${credentials}`,
     },
     body,
     cache: 'no-store',
